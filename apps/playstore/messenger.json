@@ -1,5 +1,8 @@
 {
     "package": "com.facebook.orca",
     "arch": "arm64-v8a",
-    "version": ""
+    "version": "",
+    "version_codes": {
+        "588.1.0.66.98": [347617532, 347617515, 347617499, 347617572, 347617519, 347617503]
+    }
 }

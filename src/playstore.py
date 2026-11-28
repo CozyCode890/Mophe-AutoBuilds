@@ -496,10 +496,14 @@ def get_download_link(version: str, app_name: str, config: dict) -> str | None:
 
     version_code: str | None = None
 
+    # Codes pinned in the app config, for patches that only accept some builds
+    # of a version. Play's default pick may not be one of them.
+    pinned_codes = [str(c) for c in (config.get("version_codes") or {}).get(version, [])]
+
     # First, check if the requested version is simply the latest version on Play Store.
     # This avoids querying resolvers for brand new versions that indexes haven't caught yet.
-    latest_info = _run_info(package)
-    if latest_info.returncode == 0:
+    latest_info = None if pinned_codes else _run_info(package)
+    if latest_info and latest_info.returncode == 0:
         play_version, play_code = _parse_info_output(latest_info.stdout)
         if not play_version or not play_code:
             for line in latest_info.stdout.splitlines():
@@ -515,7 +519,7 @@ def get_download_link(version: str, app_name: str, config: dict) -> str | None:
                 logging.info(f"PlayStore: target is latest version, using code {version_code}")
 
     # If it wasn't the latest version (or `info` failed), resolve via full chain
-    if not version_code:
+    if not version_code and not pinned_codes:
         try:
             version_code_int = resolve_version_code(package, version, config.get('arch'))
             version_code = str(version_code_int)
@@ -534,7 +538,8 @@ def get_download_link(version: str, app_name: str, config: dict) -> str | None:
     output_apk = Path(f"{app_name}-playstore-v{utils.filename_version(version)}.apk")
     splits_dir = Path(f"playstore_splits_{package}")
 
-    success = _download_splits(package, splits_dir, version_code)
+    # any() stops at the first code Play delivers.
+    success = any(_download_splits(package, splits_dir, code) for code in pinned_codes or [version_code])
     if not success:
         if splits_dir.exists():
             shutil.rmtree(splits_dir, ignore_errors=True)

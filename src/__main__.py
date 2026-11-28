@@ -27,6 +27,20 @@ def _should_retry_with_older_version(output: str | None) -> bool:
         or "patching aborted" in t
     )
 
+def _mostly_unpatched(output: str | None) -> list[str]:
+    """Patches that never applied, when they are at least as many as those that did.
+
+    --continue-on-error lets Morphe write an APK even when nearly every patch
+    failed (e.g. an app build the bundle does not support), so such an output
+    must not be published. A name that also applied is not counted: a bundle
+    loaded twice reports each second copy as failed.
+    """
+    results = re.findall(r"\b(Applied|Failed):\s+(.+?)\s*$", output or "", re.MULTILINE)
+    applied = {name for state, name in results if state == "Applied"}
+    failed = {name for state, name in results if state == "Failed"} - applied
+    return sorted(failed) if failed and len(failed) >= len(applied) else []
+
+
 def _record_failed_patches(app_name: str, output: str):
     """Scan CLI output for failed patches and record them."""
     if not output:
@@ -522,6 +536,18 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
         # Patch succeeded -> cleanup input, trim stray native libraries, align
         # the archive, then sign.
         input_apk.unlink(missing_ok=True)
+
+        unpatched = _mostly_unpatched(output)
+        if unpatched:
+            message = (
+                f"{len(unpatched)} patches failed on version {version} from {dl_method_name}; "
+                "not publishing this APK"
+            )
+            logging.error(message)
+            if report is not None:
+                report["error"] = message
+            output_apk.unlink(missing_ok=True)
+            continue
 
         # Patches can add their own native code, so check the final archive even
         # though the input was already trimmed above.
