@@ -91,7 +91,7 @@ Every app is built with its source's default (recommended) patch selection, on t
 | Messenger | `hushmessenger` | [SysAdminDoc/HushMessenger](https://github.com/SysAdminDoc/HushMessenger) |
 | TikTok | `hushfeed` | [SysAdminDoc/HushFeed](https://github.com/SysAdminDoc/HushFeed) |
 | Waze | `bearinmind` | [bearinmindcat/morphe-patches](https://github.com/bearinmindcat/morphe-patches) |
-| Zalo | `zeldris` | [zeldrisho/morphe-patches](https://github.com/zeldrisho/morphe-patches) |
+| Zalo | `kazexor-patches` | [k4z3x0r/kazexor-patches](https://github.com/k4z3x0r/kazexor-patches) |
 | Instagram | `hushgram` | [SysAdminDoc/HushGram](https://github.com/SysAdminDoc/HushGram) |
 | Threads | `hushthreads` | [SysAdminDoc/HushThreads](https://github.com/SysAdminDoc/HushThreads) |
 | Telegram | `hushtelegram` | [SysAdminDoc/HushTelegram](https://github.com/SysAdminDoc/HushTelegram) |
