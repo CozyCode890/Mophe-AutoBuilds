@@ -1,11 +1,11 @@
 [
   {
-    "name": "kazexor-patches"
+    "name": "morphe-patches"
   },
   {
     "provider": "github",
-    "user": "k4z3x0r",
-    "repo": "kazexor-patches",
+    "user": "Nezumi-2711",
+    "repo": "morphe-patches",
     "tag": "latest"
   },
   {

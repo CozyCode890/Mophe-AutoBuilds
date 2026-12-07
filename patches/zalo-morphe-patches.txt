@@ -1,2 +1,2 @@
-# kazexor-patches patches for zalo
+# morphe-patches patches for zalo
 # Left empty to apply all default recommended patches automatically.
