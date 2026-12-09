@@ -1,1 +1,102 @@
-[{"app": "zalo", "arch": "arm64-v8a", "source": "morphe-patches", "status": "success", "version": "26.11.01", "patches": ["Disable Play Store updates"], "dl_method": "download_playstore", "apk": "zalo-arm64-v8a-morphe-patches-v26.11.01-b202612071039.apk"}]
+[
+  {
+    "app": "atvtools",
+    "arch": "arm64-v8a",
+    "source": "hxreborn",
+    "status": "success",
+    "version": "1.3.2",
+    "patches": [
+      "Disable Play Store updates"
+    ],
+    "error": "Failed to download version 2.0.0",
+    "dl_method": "download_playstore",
+    "apk": "atvtools-arm64-v8a-hxreborn-v1.3.2-b202612091149.apk"
+  },
+  {
+    "app": "facebook",
+    "arch": "arm64-v8a",
+    "source": "hushfacebook",
+    "status": "success",
+    "version": "589.0.0.103.55",
+    "patches": [
+      "Disable Play Store updates"
+    ],
+    "dl_method": "download_playstore",
+    "apk": "facebook-arm64-v8a-hushfacebook-patches-v589.0.0.103.55-b202612091149.apk"
+  },
+  {
+    "app": "instagram",
+    "arch": "arm64-v8a",
+    "source": "hushgram",
+    "status": "success",
+    "version": "457.0.0.55.73",
+    "patches": [
+      "Disable Play Store updates"
+    ],
+    "dl_method": "download_playstore",
+    "apk": "instagram-arm64-v8a-hushgram-patches-v457.0.0.55.73-b202612091149.apk"
+  },
+  {
+    "app": "messenger",
+    "arch": "arm64-v8a",
+    "source": "hushmessenger",
+    "status": "failed",
+    "version": null,
+    "patches": [],
+    "error": "Failed to download version 588.1.0.66.98"
+  },
+  {
+    "app": "telegram",
+    "arch": "arm64-v8a",
+    "source": "hushtelegram",
+    "status": "success",
+    "version": "13.4.4",
+    "patches": [
+      "Use registered Telegram API credentials",
+      "Disable Play Store updates"
+    ],
+    "dl_method": "download_playstore",
+    "apk": "telegram-arm64-v8a-hushtelegram-patches-v13.4.4-b202612091149.apk"
+  },
+  {
+    "app": "threads",
+    "arch": "arm64-v8a",
+    "source": "hushthreads",
+    "status": "failed",
+    "version": null,
+    "patches": [],
+    "error": "Failed to download version 457.0.0.57.74"
+  },
+  {
+    "app": "tiktok",
+    "arch": "arm64-v8a",
+    "source": "hushfeed",
+    "status": "success",
+    "version": "48.1.3",
+    "patches": [
+      "Change installer source"
+    ],
+    "dl_method": "download_apkmirror",
+    "apk": "tiktok-arm64-v8a-hushfeed-patches-v48.1.3-b202612091150.apk"
+  },
+  {
+    "app": "youtube-rvx",
+    "arch": "arm64-v8a",
+    "source": "anddea",
+    "status": "failed",
+    "version": null,
+    "patches": []
+  },
+  {
+    "app": "zalo",
+    "arch": "arm64-v8a",
+    "source": "morphe-patches",
+    "status": "success",
+    "version": "26.11.01",
+    "patches": [
+      "Disable Play Store updates"
+    ],
+    "dl_method": "download_playstore",
+    "apk": "zalo-arm64-v8a-morphe-patches-v26.11.01-b202612091150.apk"
+  }
+]
