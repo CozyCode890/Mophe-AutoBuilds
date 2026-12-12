@@ -134,7 +134,8 @@ def run_process(
     stream: bool = False,
     silent: bool = False,
     check: bool = True,
-    shell: bool = False
+    shell: bool = False,
+    env: Optional[dict] = None,
 ) -> Optional[str]:
     process = subprocess.Popen(
         command,
@@ -142,7 +143,8 @@ def run_process(
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        shell=shell
+        shell=shell,
+        env=env,
     )
 
     output_lines = []

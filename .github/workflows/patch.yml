@@ -242,6 +242,15 @@ jobs:
           path: build_records/
           if-no-files-found: ignore
 
+      # Last, so the records and any APKs that did build are still uploaded. The
+      # release job runs regardless and keeps the previous APK of a failed app.
+      - name: Fail When an APK Is Missing
+        run: |
+          jq -rs 'add // [] | map(select(.status != "success")) | .[]
+            | "::error title=No APK for \(.app) (\(.arch))::\(.error // "Build failed, see the Build APK step")"' \
+            build_records/build_report_*.json | tee missing.txt
+          [ ! -s missing.txt ]
+
   create-single-release:
     name: Create Single Release
     needs: [check-updates, build-apps]

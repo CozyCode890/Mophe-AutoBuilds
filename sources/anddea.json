@@ -1,18 +1,18 @@
 [
   {
     "name": "anddea",
-    "global_patches": false
-  },
-  {
-    "provider": "github",
-    "user": "MorpheApp",
-    "repo": "morphe-cli",
-    "tag": "latest"
+    "trust": "db2e5a51daef4effaae1e8bf487aa7483e56f706f2428f123174f0dea663241e"
   },
   {
     "provider": "github",
     "user": "anddea",
     "repo": "revanced-patches",
+    "tag": "latest"
+  },
+  {
+    "provider": "github",
+    "user": "Reseam",
+    "repo": "reseam",
     "tag": "latest"
   }
 ]

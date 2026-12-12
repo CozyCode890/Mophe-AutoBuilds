@@ -69,7 +69,7 @@ def download_required(source: str) -> tuple[list[Path], str]:
         for asset in release["assets"]:
             asset_name = asset["name"]
             asset_url = asset["browser_download_url"]
-            if asset_name.endswith(".asc"):
+            if asset_name.endswith((".asc", ".exe")):
                 continue
 
             # Keep the existing Morphe-specific asset filtering. Piko NewX

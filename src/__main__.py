@@ -11,7 +11,8 @@ load_dotenv()
 
 from src import (
     utils,
-    downloader
+    downloader,
+    reseam
 )
 
 def _should_retry_with_older_version(output: str | None) -> bool:
@@ -192,6 +193,7 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
     # DETECT SOURCE TYPE BASED ON DOWNLOADED FILES
     is_morphe = False
     is_revanced = False
+    is_reseam = any(file.suffix == ".reseam" for file in download_files)
 
     # Check file contents to determine source type
     for file in download_files:
@@ -218,10 +220,15 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
         is_morphe = "morphe" in source.lower() or "custom" in source.lower()
         is_revanced = not is_morphe  # Default to ReVanced if not Morphe
 
-    logging.info(f"Detected: {'Morphe' if is_morphe else 'ReVanced'} source type")
+    if is_reseam:
+        is_morphe = False
+    logging.info(f"Detected: {'Reseam' if is_reseam else 'Morphe' if is_morphe else 'ReVanced'} source type")
 
     # FIND FILES BASED ON DETECTED TYPE
-    if is_morphe:
+    if is_reseam:
+        cli = utils.find_file(download_files, contains=reseam.CLI_ASSET)
+        patches = utils.find_files(download_files, suffix=".reseam")
+    elif is_morphe:
         # Find Morphe files - prefer non-dev version
         cli = utils.find_file(download_files, contains="morphe-cli", suffix=".jar", exclude=["dev"])
         if not cli:
@@ -257,10 +264,14 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
     if not cli:
         logging.error(f"CLI not found for source: {source}")
         logging.error(f"Available files: {[f.name for f in download_files]}")
+        if report is not None:
+            report["error"] = "Patcher CLI not found in the source's releases"
         return None
     if not patches:
         logging.error(f"Patches not found for source: {source}")
         logging.error(f"Available files: {[f.name for f in download_files]}")
+        if report is not None:
+            report["error"] = "No usable patch bundle in the source's releases"
         return None
 
     logging.info(f"Using CLI: {cli.name}")
@@ -288,7 +299,16 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
                 break
     
     # 2. Get supported versions from CLI
-    supported_versions = utils.get_supported_versions(package_name, str(cli), patches) if package_name else []
+    reseam_patches = []
+    if is_reseam:
+        index = utils.find_file(download_files, contains="patches", suffix=".json")
+        if not index or not package_name:
+            raise RuntimeError(f"Reseam source {source} needs a patches.json asset and a package in apps/")
+        reseam_patches = reseam.load_patches(index, package_name)
+        supported_versions = reseam.supported_versions(reseam_patches, package_name)
+        logging.info(f"Versions supported by {patches[0].name}: {supported_versions}")
+    else:
+        supported_versions = utils.get_supported_versions(package_name, str(cli), patches) if package_name else []
     if not supported_versions:
         # Fallback to a single attempt with latest
         supported_versions = [None]
@@ -431,7 +451,9 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
         patch_playstore = "Disable Play Store updates" if is_morphe else "disable-play-store-updates"
         patch_installer = "Change installer source" if is_morphe else "change-installer-source"
         
-        if dl_method_name == "download_playstore":
+        if is_reseam:
+            pass  # these Morphe/ReVanced patches have no Reseam counterpart
+        elif dl_method_name == "download_playstore":
             if patch_playstore not in include_patches and patch_playstore not in exclude_patches:
                 dynamic_includes.append(patch_playstore)
         elif dl_method_name:
@@ -464,7 +486,16 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
 
         try:
             # USE DIFFERENT COMMANDS BASED ON SOURCE TYPE
-            if is_morphe:
+            if is_reseam:
+                logging.info("Using Reseam patching system...")
+                if patch_options:
+                    logging.warning(f"Patch options are not supported for Reseam sources: {patch_options}")
+                output = reseam.patch_apk(
+                    cli, patches[0], reseam.trusted_key(source), reseam_patches,
+                    include_patches, exclude_patches, input_apk, output_apk,
+                )
+                _record_failed_patches(app_name, output)
+            elif is_morphe:
                 logging.info("Using Morphe patching system...")
                 # --continue-on-error: skip individual patch failures instead of aborting.
                 # Do NOT pass -f (force): we want Morphe to reject APKs whose version is
