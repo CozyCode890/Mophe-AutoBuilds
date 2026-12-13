@@ -2,7 +2,5 @@
     "package": "com.facebook.orca",
     "arch": "arm64-v8a",
     "version": "",
-    "version_codes": {
-        "590.0.0.61.199": [348023523, 348023597, 348023504, 348023594]
-    }
+    "version_codes_readme": "SysAdminDoc/HushMessenger"
 }

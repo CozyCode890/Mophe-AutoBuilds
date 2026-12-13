@@ -61,6 +61,15 @@ class TestReadmeVersionCodes(unittest.TestCase):
         self.assertEqual(playstore._parse_readme_codes(self.README, "2.0.0.1"), ["512814858", "512814862"])
         self.assertEqual(playstore._parse_readme_codes(self.README, "3.0.0.1"), [])
 
+    def test_puts_low_density_codes_last(self):
+        readme = (
+            "| Version | `590.0.0.1` |\n"
+            "| Version codes, arm64-v8a | `348023504`, `348023523`, `348023594`, `348023597` |\n"
+            "| Icons | 120-160 dpi `348023504`, `348023594`. 360-480 dpi `348023523`, `348023597` |\n"
+        )
+        self.assertEqual(playstore._parse_readme_codes(readme, "590.0.0.1"),
+                         ["348023523", "348023597", "348023504", "348023594"])
+
     @patch("src.playstore._download_splits", return_value=False)
     @patch("src.playstore.resolve_version_code", return_value=7)
     @patch("src.utils.detect_github_release", side_effect=RuntimeError("offline"))

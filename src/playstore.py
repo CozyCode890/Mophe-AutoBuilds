@@ -512,7 +512,8 @@ def _parse_readme_codes(readme: str, version: str) -> list[str]:
     """arm64 versionCodes of `version` in a patch repo's README tables.
 
     Reads table rows such as "| 458.0.0.54.164 | 512814858 (arm64-v8a, 480dpi) |".
-    A row that names another app version or another ABI is ignored.
+    A row that names another app version or another ABI is ignored. Codes listed
+    after a low density ("120-160 dpi `348023504`") go last: their icons are blurry.
     """
     if version not in readme:
         return []
@@ -526,7 +527,12 @@ def _parse_readme_codes(readme: str, version: str) -> list[str]:
         if versions and version not in versions:
             continue
         codes += re.findall(r"(?<![\d.])\d{8,10}(?![\d.])", line)
-    return list(dict.fromkeys(codes))
+
+    low_dpi = set()
+    for max_dpi, text in re.findall(r"(\d+)\s*dpi((?:(?!\d+\s*dpi)[^|\n])*)", readme):
+        if int(max_dpi) < 320:
+            low_dpi.update(re.findall(r"\d{8,10}", text))
+    return sorted(dict.fromkeys(codes), key=lambda code: code in low_dpi)
 
 
 def _readme_version_codes(repo: str, version: str) -> list[str]:
