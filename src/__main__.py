@@ -639,14 +639,11 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
 
         output_apk.unlink(missing_ok=True)
 
-        # Verify signature
-        try:
-            utils.run_process([
-                str(apksigner), "verify", "--verbose", str(signed_apk)
-            ], capture=True, silent=True)
-            logging.info(f"Signature verified successfully for {signed_apk.name}")
-        except Exception as e:
-            logging.warning(f"Signature verification warning: {e}")
+        # Raises on a bad signature: Android would refuse to install that APK.
+        utils.run_process([
+            str(apksigner), "verify", "--verbose", str(signed_apk)
+        ], capture=True, silent=True)
+        logging.info(f"Signature verified successfully for {signed_apk.name}")
 
         print(f"APK built: {signed_apk.name}")
         return str(signed_apk)
@@ -663,6 +660,7 @@ def main():
         exit(1)
 
     built_apks = []
+    crashed = False
 
     # Read arch-config.json
     arch_config_path = Path("arch-config.json")
@@ -688,6 +686,7 @@ def main():
                 logging.error(f"Error building {app_name} for {arch}: {e}")
                 apk_path = None
                 report["error"] = report.get("error") or str(e)
+                crashed = True
             if apk_path:
                 built_apks.append(apk_path)
                 report["status"] = "success"
@@ -719,6 +718,11 @@ def main():
         Path("build_records").mkdir(exist_ok=True)
         with open(f"build_records/build_report_{app_name}.json", "w") as f:
             json.dump([report], f)
+
+    # A crash can leave an unsigned or unpatched .apk behind. Fail this step, after
+    # the report is written, so the workflow does not upload and release it.
+    if crashed:
+        exit(1)
 
     # Interactive/manual builds set FAIL_ON_NO_APK so a missing artifact fails
     # the build step with a clear error instead of a later "no APK found" check.

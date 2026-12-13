@@ -938,7 +938,7 @@ def get_version_code(package: str, version_name: str, target_arch: str = None) -
     base_version = re.sub(r"\(\d+\)$", "", version_name).strip()
     try:
         from src import utils as _utils
-        cached = _utils.get_cli_version_code(package, base_version)
+        cached = _utils.get_cli_version_code(package, base_version, target_arch)
         if cached:
             return cached
     except Exception:
@@ -957,6 +957,7 @@ def get_version_code(package: str, version_name: str, target_arch: str = None) -
         soup = BeautifulSoup(resp.content, "html.parser")
 
         # 1. First priority: look for variant row matching requested architecture
+        other_abi_rows = []
         target_norm = _normalize_arch_label(target_arch or "arm64-v8a")
         for row in soup.find_all("div", class_=lambda c: c and "table-row" in c):
             row_text = row.get_text(separator=" ")
@@ -972,9 +973,13 @@ def get_version_code(package: str, version_name: str, target_arch: str = None) -
                     register_version_code(package, version_name, code, target_arch or "universal")
                     logging.info(f"APKMirror: resolved {package} {version_name} ({target_arch}) → versionCode {code} (arch match)")
                     return code
+            elif row_arch and row_arch != "universal" and target_norm != "universal":
+                other_abi_rows.append(row)
 
         # 2. Second priority: scan individual variant rows
         for row in soup.find_all("div", class_=lambda c: c and "table-row" in c):
+            if any(row is other for other in other_abi_rows):
+                continue
             row_text = row.get_text(separator=" ")
             if base_version in row_text or base_version.replace(".", "-") in row_text:
                 code = _extract_version_code_from_text(row_text, base_version)
@@ -984,7 +989,9 @@ def get_version_code(package: str, version_name: str, target_arch: str = None) -
                     logging.info(f"APKMirror: resolved {package} {version_name} → versionCode {code} (variant row)")
                     return code
 
-        # 3. Fallback: page-wide search
+        # 3. Fallback: page-wide search, unless it could pick another ABI's build
+        if other_abi_rows:
+            return None
         page_text = soup.get_text(separator=" ")
         code = _extract_version_code_from_text(page_text, base_version)
         if code:

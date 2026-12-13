@@ -321,7 +321,7 @@ jobs:
             # The scheduled pipeline may push concurrently; retry so the sync commit is not lost.
             pushed=false
             for attempt in 1 2 3; do
-              if git pull --rebase origin main && git push; then
+              if git pull --rebase --autostash origin main && git push; then
                 pushed=true
                 break
               fi

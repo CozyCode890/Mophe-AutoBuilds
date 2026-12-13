@@ -71,14 +71,14 @@ def _parse_info_output(output: str) -> tuple[str | None, str | None]:
     if not output:
         return None, None
     # JSON-ish output: {"versionName": "...", "versionCode": 123} or "versionCode": 123
-    m = re.search(r'"versionCode"\s*:\s*"?(\d{6,})"?', output)
+    m = re.search(r'"versionCode"\s*:\s*"?(\d+)"?', output)
     code = m.group(1) if m else None
     ver = None
     m = re.search(r'"versionName"\s*:\s*"([^"]+)"', output)
     if m:
         ver = m.group(1)
     else:
-        m = re.search(r"Version\s*[│|]\s*([^\s│|]+)\s*\((\d{6,})\)", output, re.IGNORECASE)
+        m = re.search(r"Version\s*[│|]\s*([^\s│|]+)\s*\((\d+)\)", output, re.IGNORECASE)
         if m:
             ver, code = m.group(1), m.group(2)
         else:

@@ -61,6 +61,9 @@ class TestBundleVersionCode(unittest.TestCase):
         self.assertEqual([c.args[2] for c in download.call_args_list], ["137", "137"])
         info.assert_not_called()
 
+    def test_reads_short_version_codes(self):
+        self.assertEqual(playstore._parse_info_output("│ Version │ 1.3.2 (132) │"), ("1.3.2", "132"))
+
     @patch.dict("src.utils.cli_version_codes",
                 {("com.example", "2.0"): {"armeabi_v7a": 136}}, clear=True)
     def test_never_uses_another_abi(self):
