@@ -46,6 +46,31 @@ class TestPinnedVersionCodes(unittest.TestCase):
         info.assert_not_called()
 
 
+class TestReadmeVersionCodes(unittest.TestCase):
+
+    README = (
+        "Threads 2.0.0.1\n"
+        "| 2.0.0.1 | 512814857 (armeabi-v7a, 480dpi) | Android 9 |\n"
+        "| 2.0.0.1 | 512814858 (arm64-v8a, 480dpi) | Android 9 |\n"
+        "| 1.0.0.1 | 512708483 (arm64-v8a, 640dpi) | Android 9 |\n"
+        "| 2.0.0.1 | 512814862 (arm64-v8a, 640dpi) | Android 9 |\n"
+        "512814999  threads-arm64-v8a.apkm\n"
+    )
+
+    def test_keeps_arm64_codes_of_the_requested_version(self):
+        self.assertEqual(playstore._parse_readme_codes(self.README, "2.0.0.1"), ["512814858", "512814862"])
+        self.assertEqual(playstore._parse_readme_codes(self.README, "3.0.0.1"), [])
+
+    @patch("src.playstore._download_splits", return_value=False)
+    @patch("src.playstore.resolve_version_code", return_value=7)
+    @patch("src.utils.detect_github_release", side_effect=RuntimeError("offline"))
+    @patch("src.playstore._tool_available", return_value=True)
+    def test_resolves_normally_when_the_readme_is_unavailable(self, _tool, _release, _resolve, download: Mock):
+        config = {"package": "com.example", "version_codes_readme": "owner/repo"}
+        playstore.get_download_link("2.0.0.1", "example", config)
+        self.assertEqual([c.args[2] for c in download.call_args_list], ["7"])
+
+
 class TestBundleVersionCode(unittest.TestCase):
     """The build named by the patch bundle wins over Play's latest of that version."""
 

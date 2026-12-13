@@ -508,6 +508,44 @@ def get_latest_version(app_name: str, config: dict) -> str | None:
     return None
 
 
+def _parse_readme_codes(readme: str, version: str) -> list[str]:
+    """arm64 versionCodes of `version` in a patch repo's README tables.
+
+    Reads table rows such as "| 458.0.0.54.164 | 512814858 (arm64-v8a, 480dpi) |".
+    A row that names another app version or another ABI is ignored.
+    """
+    if version not in readme:
+        return []
+    codes = []
+    for line in readme.splitlines():
+        if not line.lstrip().startswith("|") or "arm64-v8a" not in line:
+            continue
+        if re.search(r"armeabi|arm-v7a|x86", line):
+            continue
+        versions = re.findall(r"(?<![\d.])\d+(?:\.\d+){2,}(?![\d.])", line)
+        if versions and version not in versions:
+            continue
+        codes += re.findall(r"(?<![\d.])\d{8,10}(?![\d.])", line)
+    return list(dict.fromkeys(codes))
+
+
+def _readme_version_codes(repo: str, version: str) -> list[str]:
+    """Codes listed by the latest release of `repo` ("owner/name"), or [] when unavailable."""
+    from src import utils
+    try:
+        owner, name = repo.split("/")
+        # The README of the released tag: the default branch may already target a newer app.
+        tag = utils.detect_github_release(owner, name, "latest")["tag_name"]
+        resp = requests.get(f"https://raw.githubusercontent.com/{repo}/{tag}/README.md", timeout=30)
+        resp.raise_for_status()
+        codes = _parse_readme_codes(resp.text, version)
+    except Exception as e:
+        logging.warning(f"PlayStore: could not read version codes from {repo}: {e}")
+        return []
+    logging.info(f"PlayStore: {repo} {tag} lists arm64 codes {codes} for {version}")
+    return codes
+
+
 def get_download_link(version: str, app_name: str, config: dict) -> str | None:
     """
     Download the APK from Google Play and return the local path to the merged APK.
@@ -533,6 +571,8 @@ def get_download_link(version: str, app_name: str, config: dict) -> str | None:
     # Codes pinned in the app config, for patches that only accept some builds
     # of a version. Play's default pick may not be one of them.
     pinned_codes = [str(c) for c in (config.get("version_codes") or {}).get(version, [])]
+    if not pinned_codes and config.get("version_codes_readme"):
+        pinned_codes = _readme_version_codes(config["version_codes_readme"], version)
 
     # 1. Resolve the code first: the patch bundle may name the one build it accepts
     # (Facebook 589 is 707827137), while Play's latest is another build of the same version.
