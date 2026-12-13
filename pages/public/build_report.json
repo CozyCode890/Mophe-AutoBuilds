@@ -1,1 +1,1 @@
-[{"app": "messenger", "arch": "arm64-v8a", "source": "hushmessenger", "status": "success", "version": "590.0.0.61.199", "patches": ["Disable Play Store updates"], "dl_method": "download_playstore", "apk": "messenger-arm64-v8a-hushmessenger-patches-v590.0.0.61.199-b202612131136.apk"}]
+[{"app": "threads", "arch": "arm64-v8a", "source": "hushthreads", "status": "success", "version": "458.0.0.54.164", "patches": ["Disable Play Store updates"], "dl_method": "download_playstore", "apk": "threads-arm64-v8a-hushthreads-patches-v458.0.0.54.164-b202612131152.apk"}]

@@ -189,9 +189,9 @@
       "patch_tag": "v0.0.19",
       "patch_url": "https://github.com/SysAdminDoc/HushThreads/releases/tag/v0.0.19",
       "patch_changelog": "HushThreads v0.0.19 has 34 patches for Threads 457.0.0.57.74 (`com.instagram.barcelona`), and it patches that version only, on all ten APKMirror variants. It's built on Morphe patcher 2.8.2, so you need Morphe Manager 2.10.2 or newer. Update Threads to 457 before you patch.\n\nHushThreads settings have a new look, the same one HushGram has. Categories sit in cards on the main page (or in a grid of t...",
-      "apk": "threads-arm64-v8a-hushthreads-patches-v457.0.0.57.74-b202612070849.apk",
-      "built_version": "457.0.0.57.74",
-      "built_at": "2026-12-07T08:49:47Z",
+      "apk": "threads-arm64-v8a-hushthreads-patches-v458.0.0.54.164-b202612131152.apk",
+      "built_version": "458.0.0.54.164",
+      "built_at": "2026-12-13T11:52:30Z",
       "package": "com.instagram.barcelona",
       "apk_package": "com.instagram.barcelona",
       "icon_url": "https://play-lh.googleusercontent.com/6PzXaP0KaRU4DifAfsXKbWNVA3JPrP9uklvEh5EDhzPRdPfHV4tzszhAavQa4bq0YGdbnphBucz9vEUXiu1Ebg=w240-h480",
@@ -300,7 +300,7 @@
       "built_at": "2026-12-11T15:39:54Z"
     }
   },
-  "updated_at": "2026-12-13T11:36:48.945575+00:00",
+  "updated_at": "2026-12-13T11:52:39.884808+00:00",
   "patch_changelogs": {
     "morphe": {
       "source": "morphe",
