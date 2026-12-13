@@ -27,9 +27,9 @@
       "patch_tag": "v5.0.0-dev.2",
       "patch_url": "https://github.com/anddea/revanced-patches/releases/tag/v5.0.0-dev.2",
       "patch_changelog": "# [5.0.0-dev.2](https://github.com/anddea/revanced-patches/compare/v5.0.0-dev.1...v5.0.0-dev.2) (2026-12-07)\n\n[Add to Reseam Manager](https://reseam.app/add/?url=https%3A%2F%2Fgithub.com%2Fanddea%2Frevanced-patches)\n\n### Features\n\n* **YouTube & YouTube Music:** Add `Use app theme color` setting for RVX settings ([c809e0c](https://github.com/anddea/revanced-patches/commit/c809e0cde93398b80c35c199a1...",
-      "apk": "youtube-rvx-arm64-v8a-anddea-v21.13.164-b202612011624.apk",
-      "built_version": "21.13.164",
-      "built_at": "2026-12-01T16:24:22Z",
+      "apk": "youtube-rvx-arm64-v8a-anddea-v21.45.90-b202612131200.apk",
+      "built_version": "21.45.90",
+      "built_at": "2026-12-13T12:00:23Z",
       "package": "com.google.android.youtube",
       "apk_package": "anddea.youtube",
       "icon_url": "https://play-lh.googleusercontent.com/QNmuZQc9I6Zbe3mWnSr0hycnENqGFCI5p3yE29Hkxtf22T0IWS6zTrpxULLyyjWpB7ONAXDsDQXnXcVWokl3eg=w240-h480",
@@ -300,7 +300,7 @@
       "built_at": "2026-12-11T15:39:54Z"
     }
   },
-  "updated_at": "2026-12-13T11:52:39.884808+00:00",
+  "updated_at": "2026-12-13T12:00:32.659556+00:00",
   "patch_changelogs": {
     "morphe": {
       "source": "morphe",
