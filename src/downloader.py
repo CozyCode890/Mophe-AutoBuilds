@@ -71,6 +71,10 @@ def download_required(source: str) -> tuple[list[Path], str]:
             asset_url = asset["browser_download_url"]
             if asset_name.endswith((".asc", ".exe")):
                 continue
+            # Only ReVanced integrations are a patching input. Any other .apk (e.g.
+            # HushFacebook's hush-unpacker) would be published as a built app.
+            if asset_name.lower().endswith(".apk") and "integrations" not in asset_name.lower():
+                continue
 
             # Keep the existing Morphe-specific asset filtering. Piko NewX
             # releases also carry metadata (e.g. patches-list.json); only its

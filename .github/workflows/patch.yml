@@ -520,8 +520,21 @@ jobs:
             git config --global user.email "github-actions[bot]@users.noreply.github.com"
             git add -f manifest.json obtainium.json README.md pages/public/
             git commit -m "chore: auto-sync manifest, obtainium bundle, and README catalog" || true
-            git pull --rebase origin main || true
-            git push
+            # A request-app run may push concurrently; retry so the sync commit is not lost.
+            pushed=false
+            for attempt in 1 2 3; do
+              if git pull --rebase origin main && git push; then
+                pushed=true
+                break
+              fi
+              git rebase --abort 2>/dev/null || true
+              echo "[WARN] Sync push failed (attempt $attempt/3). Retrying in 10s..."
+              sleep 10
+            done
+            if [ "$pushed" != true ]; then
+              echo "::error::Could not push the manifest sync commit after 3 attempts."
+              exit 1
+            fi
 
             echo "Repository and Pages data pushed successfully!"
           else

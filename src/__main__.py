@@ -33,12 +33,17 @@ def _mostly_unpatched(output: str | None) -> list[str]:
 
     --continue-on-error lets Morphe write an APK even when nearly every patch
     failed (e.g. an app build the bundle does not support), so such an output
-    must not be published. A name that also applied is not counted: a bundle
-    loaded twice reports each second copy as failed.
+    must not be published. Patches skipped as incompatible count too: that is
+    what Morphe reports for the right version but a build it does not accept.
+    A name that also applied is not counted: a bundle loaded twice reports each
+    second copy as failed.
     """
-    results = re.findall(r"\b(Applied|Failed):\s+(.+?)\s*$", output or "", re.MULTILINE)
+    output = output or ""
+    results = re.findall(r"\b(Applied|Failed):\s+(.+?)\s*$", output, re.MULTILINE)
     applied = {name for state, name in results if state == "Applied"}
-    failed = {name for state, name in results if state == "Failed"} - applied
+    failed = {name for state, name in results if state == "Failed"}
+    failed |= set(re.findall(r'\bSkipping "(.+?)": incompatible with ', output))
+    failed -= applied
     return sorted(failed) if failed and len(failed) >= len(applied) else []
 
 
@@ -368,7 +373,7 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
             merged_apk = input_apk.with_suffix(".apk")
 
             utils.run_process([
-                "java", "-jar", apk_editor, "m",
+                "java", "-Xms256m", "-Xmx4g", "-jar", apk_editor, "m",
                 "-i", str(input_apk),
                 "-o", str(merged_apk)
             ], silent=True)
@@ -502,7 +507,8 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
                 # not supported by the patches so the outer version-retry loop can fall
                 # back to an older, compatible version automatically.
                 morphe_cmd = [
-                    "java", "-jar", str(cli),
+                    "java", "-Xms256m", "-Xmx4g", "-XX:+UseG1GC",
+                    "-jar", str(cli),
                     "patch", "--continue-on-error",
                 ]
                 selections = [("-d", p) for p in exclude_patches] + [("-e", p) for p in current_include_patches]
@@ -522,7 +528,8 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
 
                 if is_revanced_v6_or_newer:
                     cmd = [
-                        "java", "-jar", str(cli),
+                        "java", "-Xms256m", "-Xmx4g", "-XX:+UseG1GC",
+                        "-jar", str(cli),
                         "patch"
                     ]
                     for p in patches:
@@ -539,7 +546,8 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
                     _record_failed_patches(app_name, output)
                 else:
                     cmd = [
-                        "java", "-jar", str(cli),
+                        "java", "-Xms256m", "-Xmx4g", "-XX:+UseG1GC",
+                        "-jar", str(cli),
                         "-m", str(integrations)
                     ]
                     for p in patches:
@@ -571,7 +579,7 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
         unpatched = _mostly_unpatched(output)
         if unpatched:
             message = (
-                f"{len(unpatched)} patches failed on version {version} from {dl_method_name}; "
+                f"{len(unpatched)} patches failed or were skipped on version {version} from {dl_method_name}; "
                 "not publishing this APK"
             )
             logging.error(message)
@@ -630,6 +638,16 @@ def run_build(app_name: str, source: str, arch: str = "universal", report: dict 
             ], capture=True, stream=True)
 
         output_apk.unlink(missing_ok=True)
+
+        # Verify signature
+        try:
+            utils.run_process([
+                str(apksigner), "verify", "--verbose", str(signed_apk)
+            ], capture=True, silent=True)
+            logging.info(f"Signature verified successfully for {signed_apk.name}")
+        except Exception as e:
+            logging.warning(f"Signature verification warning: {e}")
+
         print(f"APK built: {signed_apk.name}")
         return str(signed_apk)
 
@@ -643,6 +661,8 @@ def main():
     if not app_name or not source:
         logging.error("APP_NAME and SOURCE environment variables must be set")
         exit(1)
+
+    built_apks = []
 
     # Read arch-config.json
     arch_config_path = Path("arch-config.json")
@@ -658,12 +678,16 @@ def main():
                 break
         
         # Build for each architecture
-        built_apks = []
         build_reports = []
         for arch in arches:
             logging.info(f"Building {app_name} for {arch} architecture...")
             report = {"app": app_name, "arch": arch, "source": source, "status": "failed", "version": None, "patches": []}
-            apk_path = run_build(app_name, source, arch, report=report)
+            try:
+                apk_path = run_build(app_name, source, arch, report=report)
+            except Exception as e:
+                logging.error(f"Error building {app_name} for {arch}: {e}")
+                apk_path = None
+                report["error"] = report.get("error") or str(e)
             if apk_path:
                 built_apks.append(apk_path)
                 report["status"] = "success"
@@ -687,6 +711,7 @@ def main():
         report = {"app": app_name, "arch": "universal", "source": source, "status": "failed", "version": None, "patches": []}
         apk_path = run_build(app_name, source, "universal", report=report)
         if apk_path:
+            built_apks.append(apk_path)
             report["status"] = "success"
             report["apk"] = Path(apk_path).name
             print(f"Final APK path: {apk_path}")
@@ -694,6 +719,14 @@ def main():
         Path("build_records").mkdir(exist_ok=True)
         with open(f"build_records/build_report_{app_name}.json", "w") as f:
             json.dump([report], f)
+
+    # Interactive/manual builds set FAIL_ON_NO_APK so a missing artifact fails
+    # the build step with a clear error instead of a later "no APK found" check.
+    # Scheduled matrix builds exit 0 here: patch.yml still has to upload the
+    # build records before its last step fails the job.
+    if getenv("FAIL_ON_NO_APK", "").lower() in ("1", "true", "yes") and not built_apks:
+        logging.error(f"No APK was produced for {app_name} ({source}).")
+        exit(1)
 
 if __name__ == "__main__":
     main()

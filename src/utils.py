@@ -114,6 +114,9 @@ def _find_build_tool(name: str) -> str | None:
 
     return None
 
+def find_aapt() -> str | None:
+    return _find_build_tool("aapt2") or _find_build_tool("aapt")
+
 def find_apksigner() -> str | None:
     apksigner = _find_build_tool("apksigner")
     if not apksigner:
@@ -187,7 +190,12 @@ def strip_apk_abis(apk_path: Path, keep: Iterable[str]) -> None:
     archive is listed afterwards to report what actually remains.
     """
     dropped = [abi for abi in KNOWN_ABIS if abi not in keep]
-    patterns = [f"lib/{abi}/*" for abi in dropped]
+    if not dropped:
+        logging.info(f"{apk_path.name} keeping all ABIs ({', '.join(keep)})")
+        return
+    patterns = []
+    for abi in dropped:
+        patterns.extend([f"lib/{abi}/*", f"lib/{abi}/**"])
     try:
         run_process(["zip", "--delete", str(apk_path), *patterns], silent=True, check=False)
     except FileNotFoundError:
@@ -310,6 +318,7 @@ def is_version_compatible(actual: str, target: str | None) -> bool:
         v = v.strip().lstrip("vV")
         v = re.sub(r"\(.*?\)$", "", v)
         v = strip_arch_suffix(v)
+        v = re.sub(r"\s*([\-–—+_])\s*", r"\1", v)
         return v.strip().lower()
 
     c_act = clean_v(actual)
@@ -318,8 +327,8 @@ def is_version_compatible(actual: str, target: str | None) -> bool:
     if c_act == c_tgt:
         return True
 
-    # Check variant suffixes (e.g. 4.9.49-googleplay vs 4.9.49, or 1.0.0-release vs 1.0.0)
-    for sep in ("-", "+", "_"):
+    # Check variant suffixes (e.g. 4.9.49-googleplay vs 4.9.49, 1.0.0-release vs 1.0.0, or 350.8 - Stable vs 350.8)
+    for sep in ("-", "+", "_", " "):
         if c_act.startswith(c_tgt + sep):
             return True
         if c_tgt.startswith(c_act + sep):
@@ -378,6 +387,7 @@ def get_apk_manifest_info(apk_path: str | Path) -> dict:
                     u16len = d[pos]
                     pos += 1
                     if u16len & 0x80 and pos < len(d):
+                        u16len = ((u16len & 0x7F) << 8) | d[pos]
                         pos += 1
                     if pos >= len(d):
                         strings.append("")
@@ -385,6 +395,7 @@ def get_apk_manifest_info(apk_path: str | Path) -> dict:
                     u8len = d[pos]
                     pos += 1
                     if u8len & 0x80 and pos < len(d):
+                        u8len = ((u8len & 0x7F) << 8) | d[pos]
                         pos += 1
                     s = d[pos:pos+u8len].decode("utf-8", errors="replace")
                 else:
@@ -394,6 +405,7 @@ def get_apk_manifest_info(apk_path: str | Path) -> dict:
                     u16len = struct.unpack("<H", d[pos:pos+2])[0]
                     pos += 2
                     if u16len & 0x8000 and pos + 2 <= len(d):
+                        u16len = ((u16len & 0x7FFF) << 16) | struct.unpack("<H", d[pos:pos+2])[0]
                         pos += 2
                     s = d[pos:pos+u16len*2].decode("utf-16le", errors="replace")
                 strings.append(s)
@@ -422,6 +434,27 @@ def get_apk_manifest_info(apk_path: str | Path) -> dict:
 
         offset += csize
 
+    if not meta.get("package"):
+        aapt = find_aapt()
+        if aapt:
+            try:
+                res = subprocess.run(
+                    [str(aapt), "dump", "badging", str(apk_file)],
+                    capture_output=True, text=True, timeout=15
+                )
+                out = res.stdout
+                pkg_m = re.search(r"package:\s+name='([^']+)'", out)
+                if pkg_m:
+                    meta["package"] = pkg_m.group(1)
+                ver_m = re.search(r"versionName='([^']+)'", out)
+                if ver_m and not meta.get("versionName"):
+                    meta["versionName"] = ver_m.group(1)
+                code_m = re.search(r"versionCode='(\d+)'", out)
+                if code_m and not meta.get("versionCode"):
+                    meta["versionCode"] = int(code_m.group(1))
+            except Exception as e:
+                logging.debug(f"get_apk_manifest_info: aapt fallback failed: {e}")
+
     return meta
 
 cli_version_codes: dict[tuple[str, str], dict[str, int]] = {}
@@ -436,6 +469,9 @@ def get_cli_version_code(package_name: str, version_name: str, arch: str = None)
         for k, v in codes.items():
             if k.upper().replace("-", "_") == norm_arch:
                 return v
+        if norm_arch != "UNIVERSAL":
+            # Another ABI's build would be the wrong APK.
+            return codes.get("universal")
     # Fall back to first available arch code
     return next(iter(codes.values()))
 

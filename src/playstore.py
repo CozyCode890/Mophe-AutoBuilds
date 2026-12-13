@@ -130,14 +130,18 @@ def _run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
     resolved_cmd = list(cmd)
     if resolved_cmd and resolved_cmd[0] in ("gplaydl", _TOOL):
         resolved_cmd[0] = _get_tool()
+    kwargs.setdefault("stdin", subprocess.DEVNULL)
     logging.info(f"PlayStore: {' '.join(resolved_cmd)}")
     return subprocess.run(resolved_cmd, **kwargs)
 
 
 def scrape_exodus_version_code(package_name: str, version_name: str) -> int | None:
     """Scrape the public Exodus Privacy web report for a package and version without authentication."""
-    search_url = f"https://reports.exodus-privacy.eu.org/reports/search/{package_name}"
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+    search_url = f"https://reports.exodus-privacy.eu.org/en/reports/search/{package_name}/"
+    from src import utils
+    clean_target = utils.clean_version(version_name) if hasattr(utils, "clean_version") else version_name.strip()
+
     try:
         logging.info(f"PlayStore: Checking Exodus public web reports for {package_name} {version_name}")
         resp = requests.get(search_url, headers=headers, timeout=15)
@@ -152,28 +156,32 @@ def scrape_exodus_version_code(package_name: str, version_name: str) -> int | No
     # Search report cards
     for card in soup.find_all("div", class_=lambda c: c and "position-static" in c):
         v_el = card.find("div", class_="small")
-        a_el = card.find("a", class_=lambda c: c and "report-link" in c)
+        a_el = card.find("a", class_=lambda c: c and ("report-link" in c or (isinstance(c, list) and "report-link" in c)))
+        if not a_el:
+            a_el = card.find("a", href=lambda h: h and "/reports/" in h)
         if not v_el or not a_el:
             continue
         v_text = v_el.get_text()
         m = re.search(r"Version\s+([^\s-]+)", v_text, re.IGNORECASE)
-        if m and m.group(1).strip() == version_name:
-            report_href = a_el["href"]
-            report_url = f"https://reports.exodus-privacy.eu.org{report_href}" if report_href.startswith("/") else report_href
-            try:
-                rep_resp = requests.get(report_url, headers=headers, timeout=15)
-                if rep_resp.status_code == 200:
-                    rep_soup = BeautifulSoup(rep_resp.content, "html.parser")
-                    for pre in rep_soup.find_all(["pre", "code"]):
-                        try:
-                            data = json.loads(pre.get_text())
-                            if "version_code" in data:
-                                return int(data["version_code"])
-                        except Exception:
-                            continue
-            except Exception as e:
-                logging.debug(f"PlayStore: Error scraping report page {report_url}: {e}")
-                continue
+        if m:
+            cand_ver = m.group(1).strip()
+            if cand_ver == version_name or utils.is_version_compatible(cand_ver, version_name) or cand_ver == clean_target:
+                report_href = a_el["href"]
+                report_url = f"https://reports.exodus-privacy.eu.org{report_href}" if report_href.startswith("/") else report_href
+                try:
+                    rep_resp = requests.get(report_url, headers=headers, timeout=15)
+                    if rep_resp.status_code == 200:
+                        rep_soup = BeautifulSoup(rep_resp.content, "html.parser")
+                        for pre in rep_soup.find_all(["pre", "code"]):
+                            try:
+                                data = json.loads(pre.get_text())
+                                if "version_code" in data:
+                                    return int(data["version_code"])
+                            except Exception:
+                                continue
+                except Exception as e:
+                    logging.debug(f"PlayStore: Error scraping report page {report_url}: {e}")
+                    continue
 
     return None
 
@@ -239,9 +247,9 @@ def resolve_version_code(package_name: str, version_name: str, arch: str = None)
     # ── 4. APKMirror scrape — versionCode from release variant rows ──────────────
     try:
         from src import apkmirror as _apkmirror
-        vc = _apkmirror.get_version_code(package_name, version_name)
+        vc = _apkmirror.get_version_code(package_name, version_name, target_arch=arch or "arm64-v8a")
         if vc:
-            logging.info(f"PlayStore: versionCode {vc} for {package_name} {version_name} (from APKMirror)")
+            logging.info(f"PlayStore: versionCode {vc} for {package_name} {version_name} ({arch}) (from APKMirror)")
             _exodus_cache[cache_key] = vc
             return vc
     except Exception as e:
@@ -354,11 +362,36 @@ def _download_splits(
         return False
 
 
-def _merge_splits(splits_dir: Path, output_apk: Path) -> bool:
+def _clean_unneeded_splits(splits_dir: Path, target_arch: str) -> None:
+    """Clean out non-apk files and unneeded architecture splits before merging."""
+    # Remove non-APK files (.dm, temporary assets, etc.)
+    for p in splits_dir.iterdir():
+        if p.is_file() and not p.name.endswith(".apk"):
+            p.unlink(missing_ok=True)
+
+    if target_arch in ("arm64-v8a", "arm64"):
+        # For arm64 target, remove 32-bit and x86 splits to save merge time and APK size
+        drop_patterns = ["*armeabi*", "*armv7*", "*x86*", "*riscv64*"]
+        for pattern in drop_patterns:
+            for p in splits_dir.glob(pattern):
+                logging.info(f"PlayStore: pre-merge removing unneeded split {p.name}")
+                p.unlink(missing_ok=True)
+    elif target_arch == "universal":
+        # For universal mobile target, drop x86/riscv64 desktop splits to avoid bloating the APK
+        drop_patterns = ["*x86*", "*riscv64*"]
+        for pattern in drop_patterns:
+            for p in splits_dir.glob(pattern):
+                logging.info(f"PlayStore: pre-merge removing desktop-only split {p.name}")
+                p.unlink(missing_ok=True)
+
+
+def _merge_splits(splits_dir: Path, output_apk: Path, target_arch: str = "universal") -> bool:
     """
     Use APKEditor to merge a directory of split APKs into one monolithic APK.
     If only a single .apk exists, rename it directly (no merge needed).
     """
+    _clean_unneeded_splits(splits_dir, target_arch)
+
     apk_files = list(splits_dir.glob("**/*.apk"))
 
     if not apk_files:
@@ -387,7 +420,7 @@ def _merge_splits(splits_dir: Path, output_apk: Path) -> bool:
 
     try:
         result = _run(
-            ["java", "-jar", str(apkeditor), "m",
+            ["java", "-Xms256m", "-Xmx4g", "-jar", str(apkeditor), "m",
              "-i", str(splits_dir), "-o", str(output_apk)],
             timeout=300
         )
@@ -495,44 +528,44 @@ def get_download_link(version: str, app_name: str, config: dict) -> str | None:
         return None
 
     version_code: str | None = None
+    target_arch = config.get("arch") or "arm64-v8a"
 
     # Codes pinned in the app config, for patches that only accept some builds
     # of a version. Play's default pick may not be one of them.
     pinned_codes = [str(c) for c in (config.get("version_codes") or {}).get(version, [])]
 
-    # First, check if the requested version is simply the latest version on Play Store.
-    # This avoids querying resolvers for brand new versions that indexes haven't caught yet.
-    latest_info = None if pinned_codes else _run_info(package)
-    if latest_info and latest_info.returncode == 0:
-        play_version, play_code = _parse_info_output(latest_info.stdout)
-        if not play_version or not play_code:
-            for line in latest_info.stdout.splitlines():
-                m = re.search(r"Version\s*│\s*([^\s]+)\s*\((\d+)\)", line, re.IGNORECASE)
-                if m:
-                    play_version = m.group(1)
-                    play_code = m.group(2)
-
-        if play_version and play_code:
-            from src import utils
-            if utils.is_version_compatible(play_version, version):
-                version_code = play_code
-                logging.info(f"PlayStore: target is latest version, using code {version_code}")
-
-    # If it wasn't the latest version (or `info` failed), resolve via full chain
-    if not version_code and not pinned_codes:
+    # 1. Resolve the code first: the patch bundle may name the one build it accepts
+    # (Facebook 589 is 707827137), while Play's latest is another build of the same version.
+    if not pinned_codes:
+        # gplaydl is always asked for arm64, also when the caller retries as "universal".
+        resolve_arch = "arm64-v8a" if target_arch == "universal" else target_arch
         try:
-            version_code_int = resolve_version_code(package, version, config.get('arch'))
-            version_code = str(version_code_int)
-            logging.info(f"PlayStore: Resolved historical {version} to versionCode {version_code}")
-        except VersionNotFound as e:
-            logging.warning(f"PlayStore: {e} - Triggering scraper fallback.")
-            return None
-        except ExodusApiError as e:
-            logging.warning(f"PlayStore: Exodus API unavailable ({e}) - Triggering scraper fallback.")
-            return None
+            version_code = str(resolve_version_code(package, version, resolve_arch))
+            logging.info(f"PlayStore: target {version} ({resolve_arch}) resolved to versionCode {version_code}")
         except Exception as e:
-            logging.warning(f"PlayStore: Unexpected error resolving version ({e}) - Triggering scraper fallback.")
-            return None
+            logging.warning(f"PlayStore: resolve_version_code for {version} ({resolve_arch}) failed: {e}")
+
+    # 2. Fallback: if resolve_version_code failed, check if latest on Play Store
+    if not version_code and not pinned_codes:
+        latest_info = _run_info(package)
+        if latest_info.returncode == 0:
+            play_version, play_code = _parse_info_output(latest_info.stdout)
+            if not play_version or not play_code:
+                for line in latest_info.stdout.splitlines():
+                    m = re.search(r"Version\s*│\s*([^\s]+)\s*\((\d+)\)", line, re.IGNORECASE)
+                    if m:
+                        play_version = m.group(1)
+                        play_code = m.group(2)
+
+            if play_version and play_code:
+                from src import utils
+                if utils.is_version_compatible(play_version, version):
+                    version_code = play_code
+                    logging.info(f"PlayStore: target is latest version, using code {version_code}")
+
+    if not version_code and not pinned_codes:
+        logging.warning(f"PlayStore: could not resolve versionCode for {package} {version}")
+        return None
 
     from src import utils
     output_apk = Path(f"{app_name}-playstore-v{utils.filename_version(version)}.apk")
@@ -546,7 +579,7 @@ def get_download_link(version: str, app_name: str, config: dict) -> str | None:
         logging.error(f"PlayStore: download failed for {app_name} {version}")
         return None
 
-    merged = _merge_splits(splits_dir, output_apk)
+    merged = _merge_splits(splits_dir, output_apk, target_arch=target_arch)
     if splits_dir.exists():
         shutil.rmtree(splits_dir, ignore_errors=True)
 
