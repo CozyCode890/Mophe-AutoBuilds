@@ -10,7 +10,7 @@
     ],
     "error": "Failed to download version 2.0.0",
     "dl_method": "download_playstore",
-    "apk": "atvtools-arm64-v8a-hxreborn-v1.3.2-b202612170619.apk"
+    "apk": "atvtools-arm64-v8a-hxreborn-v1.3.2-b202612190534.apk"
   },
   {
     "app": "facebook",
@@ -22,31 +22,7 @@
       "Disable Play Store updates"
     ],
     "dl_method": "download_playstore",
-    "apk": "facebook-arm64-v8a-hushfacebook-patches-v589.0.0.103.55-b202612170619.apk"
-  },
-  {
-    "app": "google-photos",
-    "arch": "arm64-v8a",
-    "source": "rushiranpise",
-    "status": "success",
-    "version": "7.98.0.1007591100",
-    "patches": [
-      "Disable Play Store updates"
-    ],
-    "dl_method": "download_playstore",
-    "apk": "google-photos-arm64-v8a-morphe-patches-v7.98.0.1007591100-b202612170619.apk"
-  },
-  {
-    "app": "mega",
-    "arch": "arm64-v8a",
-    "source": "rushiranpise",
-    "status": "success",
-    "version": "16.12(262370820)(dcdf0a7f27)",
-    "patches": [
-      "Change installer source"
-    ],
-    "dl_method": "download_apkmirror",
-    "apk": "mega-arm64-v8a-morphe-patches-v16.12-b202612170619.apk"
+    "apk": "facebook-arm64-v8a-hushfacebook-patches-v589.0.0.103.55-b202612190533.apk"
   },
   {
     "app": "messenger",
@@ -58,19 +34,7 @@
       "Disable Play Store updates"
     ],
     "dl_method": "download_playstore",
-    "apk": "messenger-arm64-v8a-hushmessenger-patches-v590.0.0.61.199-b202612170619.apk"
-  },
-  {
-    "app": "teams",
-    "arch": "arm64-v8a",
-    "source": "rushiranpise",
-    "status": "success",
-    "version": "1416/1.0.0.2026152302",
-    "patches": [
-      "Disable Play Store updates"
-    ],
-    "dl_method": "download_playstore",
-    "apk": "teams-arm64-v8a-morphe-patches-v1.0.0.2026152302-b202612170621.apk"
+    "apk": "messenger-arm64-v8a-hushmessenger-patches-v590.0.0.61.199-b202612190533.apk"
   },
   {
     "app": "telegram",
@@ -83,7 +47,7 @@
       "Disable Play Store updates"
     ],
     "dl_method": "download_playstore",
-    "apk": "telegram-arm64-v8a-hushtelegram-patches-v13.4.6-b202612170619.apk"
+    "apk": "telegram-arm64-v8a-hushtelegram-patches-v13.4.6-b202612190533.apk"
   },
   {
     "app": "threads",
@@ -95,7 +59,43 @@
       "Disable Play Store updates"
     ],
     "dl_method": "download_playstore",
-    "apk": "threads-arm64-v8a-hushthreads-patches-v458.0.0.54.164-b202612170619.apk"
+    "apk": "threads-arm64-v8a-hushthreads-patches-v458.0.0.54.164-b202612190533.apk"
+  },
+  {
+    "app": "tiktok",
+    "arch": "arm64-v8a",
+    "source": "hushfeed",
+    "status": "success",
+    "version": "48.2.1",
+    "patches": [
+      "Change installer source"
+    ],
+    "dl_method": "download_apkmirror",
+    "apk": "tiktok-arm64-v8a-hushfeed-patches-v48.2.1-b202612190534.apk"
+  },
+  {
+    "app": "waze",
+    "arch": "arm64-v8a",
+    "source": "bearinmind",
+    "status": "success",
+    "version": "5.27.5.0",
+    "patches": [
+      "Disable Play Store updates"
+    ],
+    "dl_method": "download_playstore",
+    "apk": "waze-arm64-v8a-bearinmind-v5.27.5.0-b202612190533.apk"
+  },
+  {
+    "app": "youtube-rvx",
+    "arch": "arm64-v8a",
+    "source": "anddea",
+    "status": "success",
+    "version": "21.45.90",
+    "patches": [
+      "GmsCore support"
+    ],
+    "dl_method": "download_apkmirror",
+    "apk": "youtube-rvx-arm64-v8a-anddea-v21.45.90-b202612190533.apk"
   },
   {
     "app": "zalo",
@@ -107,6 +107,6 @@
       "Disable Play Store updates"
     ],
     "dl_method": "download_playstore",
-    "apk": "zalo-arm64-v8a-morphe-patches-v26.11.01-b202612170619.apk"
+    "apk": "zalo-arm64-v8a-morphe-patches-v26.11.01-b202612190533.apk"
   }
 ]
